@@ -1,0 +1,379 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Кубик Элиаса</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="theme-color" content="#17141b">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Кубик">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+SC:wght@600;700&family=Manrope:wght@400;600;700&display=swap">
+<style>
+/* Layout: phone-first single column — checks, mode, die, result lines, history */
+:root{
+  --bg:#efeae2; --surface:#f8f5ef; --fg:#26211c; --muted:#6f655a; --line:#d6cdbf;
+  --accent:#6a3fa0; --accent-fg:#fff;
+  --fail:#b0352b; --part:#a86a12; --cost:#2f6f96; --win:#357f45;
+  --display:"Cormorant SC",Georgia,serif; --body:"Manrope",system-ui,sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#17141b; --surface:#221e28; --fg:#ece6f2; --muted:#a69eb0; --line:#3a3442;
+  --accent:#a77fe0; --accent-fg:#17141b;
+  --fail:#e2675c; --part:#e0a447; --cost:#6fb0d6; --win:#6cc07d; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#17141b; --surface:#221e28; --fg:#ece6f2; --muted:#a69eb0; --line:#3a3442;
+  --accent:#a77fe0; --accent-fg:#17141b;
+  --fail:#e2675c; --part:#e0a447; --cost:#6fb0d6; --win:#6cc07d; color-scheme:dark}
+*{box-sizing:border-box}
+html,body{min-height:100%}
+body{background:var(--bg);color:var(--fg);font-family:var(--body);font-size:15px;line-height:1.5;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:20px 32px;
+  -webkit-tap-highlight-color:transparent}
+main{max-width:440px;margin:0 auto;display:flex;flex-direction:column;gap:18px}
+h1{font-family:var(--display);font-size:30px;margin:0;text-align:center;letter-spacing:.04em}
+.label{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:0 0 8px;text-align:center}
+.chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.chip{font:inherit;font-size:14px;padding:8px 13px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--fg);cursor:pointer}
+.chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-fg);font-weight:600}
+.chip:focus-visible,.btn:focus-visible,.seg button:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
+.custom{display:flex;gap:8px}
+.custom input{flex:1;min-width:0;font:inherit;padding:8px 12px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--fg)}
+.seg{display:flex;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--surface)}
+.seg button{flex:1;font:inherit;font-size:13px;padding:9px 4px;border:0;background:none;color:var(--fg);cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-fg);font-weight:600}
+.dice{display:flex;flex-wrap:wrap;gap:14px;justify-content:center}
+.die{width:150px;height:150px;border:0;background:none;padding:0;cursor:pointer;color:var(--fg);display:flex;flex-direction:column;align-items:center}
+.dice.many .die{width:110px;height:auto}
+.die svg{width:100%;aspect-ratio:1;display:block}
+.die .face{fill:var(--surface);stroke:var(--accent);stroke-width:3}
+.die .edge{stroke:var(--line);stroke-width:1.5;fill:none}
+.die .num{font-family:var(--display);font-size:64px;font-weight:700;fill:currentColor;font-variant-numeric:tabular-nums}
+.die .ghost{font-size:24px;fill:var(--muted)}
+.die .cap{font-size:12px;color:var(--muted);margin-top:2px}
+.die.rolling svg{animation:spin .55s cubic-bezier(.2,.8,.3,1)}
+@keyframes spin{from{transform:rotate(-260deg) scale(.8)}to{transform:none}}
+@media (prefers-reduced-motion:reduce){.die.rolling svg{animation:none}}
+.die:focus-visible{outline:3px solid var(--accent);outline-offset:4px;border-radius:12px}
+.rollbtn{font:inherit;font-weight:700;font-size:17px;padding:14px;border-radius:14px;border:0;background:var(--accent);color:var(--accent-fg);cursor:pointer;width:100%}
+.lines{display:flex;flex-direction:column;gap:8px}
+.lineitem{background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--c,var(--line));border-radius:10px;padding:10px 12px;font-size:14px;word-wrap:break-word}
+.lineitem b{color:var(--c)}
+.btn{font:inherit;font-weight:600;padding:12px 16px;border-radius:12px;border:1px solid var(--accent);background:transparent;color:var(--accent);cursor:pointer;width:100%}
+.scale{list-style:none;margin:0;padding:0;display:grid;gap:4px;font-size:13px}
+.scale li{display:flex;gap:10px;padding:5px 10px;border-radius:8px}
+.scale li span:first-child{min-width:44px;font-weight:700;font-variant-numeric:tabular-nums}
+.hist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted)}
+.hist li{display:flex;justify-content:space-between;gap:10px;border-bottom:1px dashed var(--line);padding:4px 0}
+.hist li b{font-variant-numeric:tabular-nums}
+details summary{cursor:pointer;color:var(--muted);font-size:13px;text-align:center}
+.c-fail{--c:var(--fail);color:var(--fail)} .c-part{--c:var(--part);color:var(--part)} .c-cost{--c:var(--cost);color:var(--cost)} .c-win{--c:var(--win);color:var(--win)}
+.lineitem.c-fail,.lineitem.c-part,.lineitem.c-cost,.lineitem.c-win{color:var(--fg)}
+.empty{text-align:center;color:var(--muted);font-size:13px;margin:0}
+.lvl{margin:0 0 10px}
+.lvl h3{font-family:var(--display);font-size:18px;margin:0 0 4px;display:flex;justify-content:space-between;align-items:baseline}
+.lvl h3 small{font-family:var(--body);font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.lvl ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:3px}
+.lvl li{font-size:14px;padding:4px 10px;border-radius:8px;background:var(--surface)}
+.lvl li span{color:var(--muted);font-size:12px}
+.lvl.locked li{opacity:.45}
+#schools{flex-wrap:wrap}#schools button{flex:1 1 45%}
+.tag{font-size:11px;color:var(--fail);margin-left:4px}
+.note{font-size:13px;color:var(--muted);margin:0 0 10px}
+.cp{cursor:pointer;user-select:none;-webkit-user-select:none;position:relative;padding-right:30px!important}
+.cp::after{content:"⧉";position:absolute;right:9px;top:50%;transform:translateY(-50%);color:var(--muted);font-size:13px}
+.cp:active{background:var(--line)!important}
+.sh{background:var(--surface);border-radius:10px;padding:8px 10px;margin:0 0 6px}
+.sh .t{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-weight:600;font-size:14px}
+.sh .t span{font-weight:400;font-size:11px;color:var(--muted);text-align:right}
+.sh .d{font-size:12px;color:var(--muted);margin:2px 0 6px}
+.sh .w{display:flex;gap:6px;flex-wrap:wrap}
+.sh .w button{font:inherit;font-size:13px;padding:6px 10px;border-radius:999px;border:1px solid var(--line);background:var(--bg);color:var(--fg);cursor:pointer}
+.sh .w button:active{background:var(--accent);color:var(--accent-fg)}
+.sh .w button small{color:var(--muted);font-size:10px;margin-left:3px}
+.sh .mv{font:inherit;font-size:11px;font-weight:400;color:var(--muted);background:none;border:0;padding:2px 0;cursor:pointer;text-decoration:underline}
+.sh .loc{font-size:13px;margin:0 0 8px;padding:6px 8px;border-radius:8px;background:var(--bg)}
+.sh .learn{font:inherit;font-size:13px;font-weight:600;width:100%;padding:8px;border-radius:10px;border:1px solid var(--accent);background:transparent;color:var(--accent);cursor:pointer}
+.sh .learn:active{background:var(--accent);color:var(--accent-fg)}
+.toast{position:fixed;left:50%;bottom:max(20px,env(safe-area-inset-bottom,0px));transform:translate(-50%,20px);background:var(--fg);color:var(--bg);padding:9px 16px;border-radius:999px;font-size:13px;opacity:0;pointer-events:none;transition:.2s;max-width:calc(100% - 32px);text-align:center;z-index:9}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+</style>
+</head><body>
+
+<main>
+  <h1>Кубик Элиаса</h1>
+
+  <section>
+    <p class="label">Что проверяем — можно несколько</p>
+    <div class="chips" id="kinds" role="group" aria-label="Проверки"></div>
+  </section>
+  <div class="custom">
+    <input id="customName" type="text" placeholder="Своя проверка, например: выносливость" maxlength="30" aria-label="Своя проверка">
+    <button class="chip" id="addCustom" type="button">Добавить</button>
+  </div>
+
+  <section>
+    <p class="label">Условия</p>
+    <div class="seg" id="mode" role="group" aria-label="Условия броска">
+      <button type="button" data-m="dis">Помеха</button>
+      <button type="button" data-m="norm" aria-pressed="true">Обычно</button>
+      <button type="button" data-m="adv">Преимущество</button>
+    </div>
+  </section>
+
+  <div class="dice" id="dice"></div>
+  <button class="rollbtn" id="roll" type="button">Бросить</button>
+
+  <div class="lines" id="lines"></div>
+  <button class="btn" id="copy" type="button">Копировать для бота</button>
+
+  <details open>
+    <summary>Шкала</summary>
+    <ul class="scale" style="margin-top:8px">
+      <li class="c-fail"><span>1–5</span><span>Провал: заметили, подняли тревогу, ранен</span></li>
+      <li class="c-part"><span>6–10</span><span>Частичный успех: получилось, но с потерей, шумом или раной</span></li>
+      <li class="c-cost"><span>11–15</span><span>Успех с ценой: сделано, но остался след или свидетель</span></li>
+      <li class="c-win"><span>16–20</span><span>Чистый успех: всё прошло как задумано</span></li>
+    </ul>
+    <p class="empty" style="margin-top:8px">Преимущество — два кубика, берётся лучший. Помеха — берётся худший.</p>
+  </details>
+
+  <details id="grim">
+    <summary>Гримуар Элиаса</summary>
+    <div class="seg" id="schools" role="group" aria-label="Школа" style="margin-top:8px"></div>
+    <div id="spells" style="margin-top:10px"></div>
+    <p class="empty" style="margin-top:8px">Нажми на заклинание — скопируется. Обычным шрифтом — доступно. «Дорого» — Эксперт, выжимает резерв почти досуха. Бледным — только под Оком.</p>
+  </details>
+
+  <details id="shouts">
+    <summary>Крики</summary>
+    <div class="seg" id="shTabs" role="group" aria-label="Крики" style="margin-top:8px">
+      <button type="button" data-g="known" aria-pressed="true">Знаю</button>
+      <button type="button" data-g="unknown">Не знаю</button>
+    </div>
+    <div id="shList" style="margin-top:10px"></div>
+    <p class="empty" style="margin-top:8px">«Знаю»: нажми на 1, 2 или 3 слова — Крик скопируется. «Не знаю»: где искать Стену слов; выучил — нажми кнопку.</p>
+    <button class="btn" id="shReset" type="button" style="margin-top:8px;font-size:13px;padding:8px">Сбросить Крики к началу игры</button>
+  </details>
+
+  <details>
+    <summary>История бросков</summary>
+    <ul class="hist" id="hist" style="margin-top:8px"></ul>
+  </details>
+</main>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+const BASE=[["скрытность","скрытность"],["атака","атаку"],["магия","магию"],["побег","побег"],["убеждение","убеждение"],["внимание","внимание"]];
+const BANDS={
+  fail:{name:"провал",text:"заметили, подняли тревогу, ранен"},
+  part:{name:"частичный успех",text:"получилось, но с потерей, шумом или раной"},
+  cost:{name:"успех с ценой",text:"сделано, но остался след или свидетель"},
+  win:{name:"чистый успех",text:"всё прошло как задумано"}
+};
+const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+let kinds=BASE.concat(store.get("dice.custom",[]).map(n=>[n,n]));
+let selected=new Set(store.get("dice.sel",["скрытность"]));
+let mode="norm";
+let results=[];
+let history=store.get("dice.hist",[]);
+
+const $=id=>document.getElementById(id);
+function band(n){return n<=5?"fail":n<=10?"part":n<=15?"cost":"win"}
+function d20(){const a=new Uint32Array(1);let x;do{crypto.getRandomValues(a);x=a[0]}while(x>=4294967280);return x%20+1}
+
+function renderKinds(){
+  const box=$("kinds");box.innerHTML="";
+  kinds.forEach(([label])=>{
+    const b=document.createElement("button");b.type="button";b.className="chip";b.textContent=label;
+    b.setAttribute("aria-pressed",selected.has(label)?"true":"false");
+    b.onclick=()=>{selected.has(label)?selected.delete(label):selected.add(label);if(!selected.size)selected.add(label);store.set("dice.sel",[...selected]);renderKinds();renderDice()};
+    box.appendChild(b);
+  });
+}
+function dieSVG(n,ghost){
+  return `<svg viewBox="0 0 200 200" aria-hidden="true"><polygon class="face" points="100,8 182,55 182,145 100,192 18,145 18,55"/><polyline class="edge" points="100,8 60,130 140,130 100,8"/><line class="edge" x1="60" y1="130" x2="18" y2="145"/><line class="edge" x1="140" y1="130" x2="182" y2="145"/><line class="edge" x1="60" y1="130" x2="100" y2="192"/><line class="edge" x1="140" y1="130" x2="100" y2="192"/><text class="num" x="100" y="${ghost?104:112}" text-anchor="middle" dominant-baseline="middle">${n??"?"}</text>${ghost?`<text class="num ghost" x="100" y="160" text-anchor="middle">${ghost}</text>`:""}</svg>`;
+}
+function renderDice(animate){
+  const box=$("dice");box.innerHTML="";
+  const list=kinds.filter(k=>selected.has(k[0]));
+  box.classList.toggle("many",list.length>1);
+  list.forEach(([label])=>{
+    const r=results.find(x=>x.kind===label);
+    const b=document.createElement("button");b.type="button";b.className="die"+(r?" c-"+band(r.value):"");
+    b.setAttribute("aria-label","Бросить: "+label);
+    const ghost=r&&r.pair?`${r.pair[0]} · ${r.pair[1]}`:"";
+    b.innerHTML=dieSVG(r?r.value:null,ghost)+`<span class="cap">${label}</span>`;
+    b.onclick=()=>roll([label]);
+    if(animate&&animate.includes(label))requestAnimationFrame(()=>b.classList.add("rolling"));
+    box.appendChild(b);
+  });
+}
+function lineText(r){
+  const k=kinds.find(x=>x[0]===r.kind);const acc=k?k[1]:r.kind;const B=BANDS[band(r.value)];
+  return `(бросок на ${acc}${r.m==="adv"?" с преимуществом":r.m==="dis"?" с помехой":""}: ${r.value} — ${B.name}: ${B.text})`;
+}
+function renderLines(){
+  const box=$("lines");box.innerHTML="";
+  const list=results.filter(r=>selected.has(r.kind));
+  if(!list.length){box.innerHTML='<p class="empty">Выбери проверки и нажми «Бросить» или на сам кубик</p>';return}
+  list.forEach(r=>{const d=document.createElement("div");d.className="lineitem c-"+band(r.value);d.textContent=lineText(r);box.appendChild(d)});
+}
+function renderHist(){
+  const ul=$("hist");ul.innerHTML="";
+  if(!history.length){ul.innerHTML='<li>Пока пусто</li>';return}
+  history.forEach(h=>{const li=document.createElement("li");li.innerHTML=`<span>${h.t} · ${h.kind}</span><b class="c-${band(h.value)}">${h.value}</b>`;ul.appendChild(li)});
+}
+function roll(only){
+  const list=only||kinds.filter(k=>selected.has(k[0])).map(k=>k[0]);
+  const t=new Date().toTimeString().slice(0,5);
+  list.forEach(kind=>{
+    let value,pair=null;
+    if(mode==="norm"){value=d20()}else{const a=d20(),b=d20();pair=[a,b];value=mode==="adv"?Math.max(a,b):Math.min(a,b)}
+    results=results.filter(r=>r.kind!==kind);results.push({kind,value,pair,m:mode});
+    history.unshift({kind,value,t});
+  });
+  history=history.slice(0,15);store.set("dice.hist",history);
+  try{navigator.vibrate&&navigator.vibrate(30)}catch(e){}
+  renderDice(list);renderLines();renderHist();
+}
+$("roll").onclick=()=>roll();
+$("mode").querySelectorAll("button").forEach(b=>b.onclick=()=>{mode=b.dataset.m;$("mode").querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x===b?"true":"false"))});
+$("addCustom").onclick=()=>{
+  const n=$("customName").value.trim().toLowerCase();if(!n)return;
+  if(!kinds.some(k=>k[0]===n)){kinds.push([n,n]);const c=store.get("dice.custom",[]);c.push(n);store.set("dice.custom",c)}
+  selected.add(n);store.set("dice.sel",[...selected]);$("customName").value="";renderKinds();renderDice();
+};
+$("copy").onclick=()=>{
+  const list=results.filter(r=>selected.has(r.kind));const btn=$("copy");
+  if(!list.length){btn.textContent="Сначала брось";setTimeout(()=>btn.textContent="Копировать для бота",1400);return}
+  const text=list.map(lineText).join("\n");
+  const done=()=>{btn.textContent="Скопировано";setTimeout(()=>btn.textContent="Копировать для бота",1500)};
+  const fallback=()=>{const ta=document.createElement("textarea");ta.value=text;document.body.appendChild(ta);ta.select();try{document.execCommand("copy");done()}catch(e){btn.textContent="Выдели текст вручную"}ta.remove()};
+  try{navigator.clipboard.writeText(text).then(done,fallback)}catch(e){fallback()}
+};
+const LEVELS=["Новичок","Ученик","Адепт","Эксперт","Мастер"];
+const NECRO=" некромантия";
+const GRIM={
+  "Колдовство":{my:3,note:"",lv:[
+    [["Призыв фамильяра","призрачный волк"],["Призванный кинжал",""],["Призванный меч",""],["Поднять зомби","слабый мертвец"+NECRO]],
+    [["Огненный атронах",""],["Огненный фамильяр","взрывается при ударе"],["Призванный топор",""],["Связывание душ","душа в камень"],["Оживить труп",NECRO]],
+    [["Ледяной атронах","голем"],["Призванный лук","с колчаном"],["Искатель","даэдра-щупальце, бьёт магией"],["Пепельное отродье","воин из пепла"],["Изгнание даэдра","отправить призванного назад"],["Восставший мертвец",NECRO]],
+    [["Грозовой атронах",""],["Призыв дреморы","Эксперт зовёт кинрива или кинмарчера; маркиназа и валкиназа — только под Оком"],["Пепельный страж","страж-руна на месте"],["Подчинение даэдра","чужой призыв станет твоим"],["Изгнание даэдра — сильное","мгновенно"],["Ужасный зомби",NECRO]],
+    [["Огненный, ледяной, грозовой страж","атронах навсегда"],["Мёртвый раб","мертвец навсегда"+NECRO]]]},
+  "Разрушение":{my:3,note:"Огонь поджигает, холод замедляет и тихий, молния жжёт магию врага.",lv:[
+    [["Пламя",""],["Мороз",""],["Искры",""]],
+    [["Огненная стрела",""],["Ледяной шип",""],["Молния",""],["Руны огня, холода, молнии","ловушка"]],
+    [["Огненный шар","взрыв"],["Ледяная буря",""],["Цепная молния","несколько целей"],["Плащи огня, холода, молнии","аура вокруг тела"]],
+    [["Испепеление",""],["Ледяное копьё",""],["Удар грома",""],["Стены огня, холода, молний",""]],
+    [["Огненный шторм",""],["Метель",""],["Грозовой шторм",""],["Малое Солнце","своё заклинание: до 8 сфер за бросок, до 200 шагов, сами ищут цель, круг шагов в сорок; волна из 4 залпов — один бросок; каждый каст идёт в счётчик Ока"]]]},
+  "Восстановление":{my:3,note:"Против нежити работает только эта школа. «Отпугивание» — нежить бежит от одной цели, «изгнание» — от всех вокруг.",lv:[
+    [["Исцеление","себя"],["Малый оберег","щит от магии"],["Свет против нежити","слабый луч, жжёт мертвецов"]],
+    [["Быстрое заживление","себя, разом"],["Исцеляющие руки","другого"],["Прочный оберег",""],["Солнечный огонь","шар света, жжёт нежить"],["Отпугивание слабой нежити",""],["Некромантическое исцеление","лечит нежить"+NECRO]],
+    [["Закрытие ран","себя, сильно"],["Исцеление других","сильно"],["Великий оберег",""],["Гибель вампиров","взрыв солнечного света по нежити вокруг"],["Солнечная аура","нежить рядом горит минуту"],["Отпугивание нежити",""],["Изгнание слабой нежити",""],["Ядовитая руна","ловушка с ядом"],["Исцеление нежити",NECRO]],
+    [["Великое исцеление","себя и всех рядом"],["Круг защиты","нежить не войдёт"],["Изгнание нежити","сильнее"],["Отпугивание сильной нежити",""],["Восстановление магии","своя магия наполовину, раз за бой"]],
+    [["Погибель нежити","поджигает мертвецов, они бегут"],["Круг стражи","защита от нежити и лечение"],["Тысяча солнц","своё заклинание, замена Феникса Рассвета без боли и взлома: в небе встают тысячи солнц, связанных нитями света, опускаются — нежить выжигают, живых лечат; каждый каст идёт в счётчик Ока"]]]},
+  "Зачарование":{my:2,note:"Нужен камень душ: чем больше душа, тем сильнее чары.",lv:[
+    [["Слабые чары","малый камень, одно свойство"]],
+    [["Чары оружия","огонь, холод, искры, урон"],["Чары брони","защита, сопротивление"]],
+    [["Поглощение","кража здоровья или магии"],["Средние камни",""]],
+    [["Большие и великие камни","сильные чары"]],
+    [["Два свойства на вещь",""],["Чёрные камни","души людей"+NECRO]]]}
+};
+let school="Колдовство";
+function renderSchools(){
+  const box=$("schools");box.innerHTML="";
+  Object.keys(GRIM).concat(["Родовые"]).forEach(s=>{const b=document.createElement("button");b.type="button";b.textContent=s;b.setAttribute("aria-pressed",s===school?"true":"false");b.onclick=()=>{school=s;renderSchools();renderSpells()};box.appendChild(b)});
+}
+const BLOOD=[
+  {n:"Огненный дракон Астрейнов",s:"Разрушение, Мастер",d:"Дракон из пламени бросается на врага и взрывается.",who:"Владеет: Вальдемар. По крови: Элиас, Кассиан.",eli:"Элиасу доступен по крови, но его ещё предстоит освоить: сейчас не хватает уровня. Под Оком дракон выходит лазурно-золотым."},
+  {n:"Феникс Рассвета Сольвейнов",s:"Восстановление, Мастер",d:"Солнечная птица исцеляет своих и выжигает нежить и врагов.",who:"Владеет: Аурелия. По крови: Кассиан, когда вырастет.",eli:"Элиасу — только взломом под Оком (см. ниже)."},
+  {n:"Взлом чужого родового заклинания",s:"только под Оком",d:"Выходит искажённо: лазурное, нестабильное, жжёт и своих, и самого Элиаса.",who:"Род-владелец за сотни лиг чувствует кражу. На ладони неделю светится лазурный ожог-знак рода, ярче рядом с его кровью.",eli:"Реликвии и святыни этого рода с каждым взломом всё сильнее противятся Элиасу. Боги при этом не вмешиваются."}
+];
+function renderBlood(box){
+  box.innerHTML='<p class="note">Даются только по крови, уровень Мастера. Мастерский уровень Элиасу доступен только под Оком.</p>'+BLOOD.map(x=>`<div class="lvl"><h3>${x.n}<small>${x.s}</small></h3><ul><li class="cp" data-copy="родовое заклинание «${x.n}»">${x.d}</li><li><span>${x.who}</span></li><li><span>${x.eli}</span></li></ul></div>`).join("");
+}
+function renderSpells(){
+  if(school==="Родовые"){renderBlood($("spells"));return}
+  const g=GRIM[school],box=$("spells");box.innerHTML=g.note?`<p class="note">${g.note}</p>`:"";
+  g.lv.forEach((list,i)=>{
+    const sec=document.createElement("div");sec.className="lvl"+(i>g.my?" locked":"");
+    const costly=(i===3&&g.my>=3&&school!=="Зачарование");
+    const tag=i===g.my?(costly?"твой уровень · дорого: почти весь резерв":"твой уровень"):i>g.my?"только под Оком":"";
+    sec.innerHTML=`<h3>${LEVELS[i]}<small>${tag}</small></h3><ul>${list.map(([n,d])=>{const nec=d.includes("некромантия");const dd=d.replace(NECRO,"").replace("некромантия","").trim();return `<li class="cp" data-copy="заклинание «${n}» (${school}, ${LEVELS[i]})">${n}${dd?` <span>— ${dd}</span>`:""}${nec?'<span class="tag">некромантия</span>':""}</li>`}).join("")}</ul>`;
+    box.appendChild(sec);
+  });
+}
+
+function copyText(text,msg){
+  const done=()=>toast(msg||"Скопировано: "+text);
+  const fallback=()=>{const ta=document.createElement("textarea");ta.value=text;ta.style.position="fixed";ta.style.opacity="0";document.body.appendChild(ta);ta.select();try{document.execCommand("copy");done()}catch(e){toast("Не удалось скопировать")}ta.remove()};
+  try{navigator.clipboard.writeText(text).then(done,fallback)}catch(e){fallback()}
+}
+let tt;function toast(m){const t=$("toast");t.textContent=m;t.classList.add("on");clearTimeout(tt);tt=setTimeout(()=>t.classList.remove("on"),1600)}
+document.addEventListener("click",e=>{const el=e.target.closest("[data-copy]");if(el)copyText(el.dataset.copy)});
+
+const SHOUTS=[
+ {id:"fus",n:"Безжалостная сила",w:["Fus","Ro","Dah"],m:["Сила","Равновесие","Толчок"],d:"Ударная волна сбивает с ног и отбрасывает.",g:"Бой",loc:"Элиас знает с рождения."},
+ {id:"wuld",n:"Стремительный рывок",w:["Wuld","Nah","Kest"],m:["Вихрь","Ярость","Буря"],d:"Мгновенный рывок вперёд на десятки шагов.",g:"Бой",loc:"Элиас знает с рождения."},
+ {id:"mul",n:"Облик дракона",w:["Mul","Qah","Diiv"],m:["Сила","Доспех","Ярость дракона"],d:"Драконья броня, сильнее удары и Крики.",g:"Бой",loc:"Элиас знает с рождения."},
+ {id:"krii",n:"Метка смерти",w:["Krii","Lun","Aus"],m:["Убить","Пиявка","Страдание"],d:"Снижает броню цели и вытягивает из неё жизнь.",g:"Бой",loc:"Склеп Безымянного палача под старой тюрьмой Астреи."},
+ {id:"yol",n:"Огненное дыхание",w:["Yol","Toor","Shul"],m:["Огонь","Пламя","Солнце"],d:"Струя огня.",g:"Бой",loc:"Курган Пепельного короля в выжженных холмах к югу от Астреи. Стережёт драугр-воевода."},
+ {id:"fo",n:"Ледяное дыхание",w:["Fo","Krah","Diin"],m:["Мороз","Холод","Лёд"],d:"Струя мороза, замедляет.",g:"Бой",loc:"Зубцы Инея — ледяной пик в северных горах над лесом Ледяных духов."},
+ {id:"iiz",n:"Ледяная форма",w:["Iiz","Slen","Nus"],m:["Лёд","Плоть","Статуя"],d:"Вмораживает врага в лёд.",g:"Бой",loc:"Подлёдный склеп под замёрзшим озером у Ауренталя, земли Сольвейнов."},
+ {id:"zun",n:"Обезоруживание",w:["Zun","Haal","Viik"],m:["Оружие","Рука","Поражение"],d:"Выбивает оружие из рук.",g:"Бой",loc:"Руины Старой Заставы на границе Каргримов, в пустошах нежити."},
+ {id:"strun",n:"Гроза",w:["Strun","Bah","Qo"],m:["Шторм","Гнев","Молния"],d:"Буря с молниями над полем боя.",g:"Бой",loc:"Громовая башня на перевале между землями Каргримов и Сольвейнов. Молнии бьют в неё каждую ночь."},
+ {id:"su",n:"Ярость стихий",w:["Su","Grah","Dun"],m:["Воздух","Битва","Грация"],d:"Удары оружием быстрее.",g:"Бой",loc:"Катакомбы под ареной Академии — древний бойцовский круг, на котором её построили."},
+ {id:"joor",n:"Драконобой",w:["Joor","Zah","Frul"],m:["Смертный","Конечный","Временный"],d:"Дракон познаёт смертность и падает на землю.",g:"Бой",loc:"Цитадель Первого Престола в Забытой долине. Рядом подо льдом спят два дракона."},
+ {id:"ven",n:"Циклон",w:["Ven","Gaar","Nos"],m:["Ветер","Распутывать","Удар"],d:"Смерч подбрасывает врагов.",g:"Бой",loc:"Мыс Бурь — маяк-руина на побережье Ведранов. Охраняют контрабандисты."},
+ {id:"mid",n:"Боевое безумие",w:["Mid","Vur","Shaan"],m:["Верность","Доблесть","Вдохновение"],d:"Союзники бьют быстрее.",g:"Бой",loc:"Поле Последней битвы — курганы легионов основания империи, коронные земли."},
+ {id:"gaan",n:"Высасывание жизни",w:["Gaan","Lah","Haas"],m:["Выносливость","Магия","Здоровье"],d:"Отнимает силы, магию и здоровье.",g:"Бой",loc:"Логово вампиров в Багровой шахте, пустоши нежити за землями Каргримов."},
+ {id:"rii",n:"Разрыв души",w:["Rii","Vaaz","Zol"],m:["Сущность","Разрыв","Зомби"],d:"Вырывает душу, убитый встаёт слугой. Сочтут некромантией.",g:"Бой",loc:"Склеп некроманта в глубине пустошей нежити. Запретное место."},
+ {id:"feim",n:"Бесплотность",w:["Feim","Zii","Gron"],m:["Угасание","Дух","Связь"],d:"Неуязвим, но и атаковать не может.",g:"Тайна",loc:"Монастырь Безмолвных в горах к западу от Астреи, заброшен века назад."},
+ {id:"laas",n:"Шёпот ауры",w:["Laas","Yah","Nir"],m:["Жизнь","Поиск","Охота"],d:"Видит живых сквозь стены.",g:"Тайна",loc:"Охотничий курган в чащах северных лесов, земли Каргримов."},
+ {id:"tiid",n:"Замедление времени",w:["Tiid","Klo","Ul"],m:["Время","Песок","Вечность"],d:"Мир вокруг замедляется.",g:"Тайна",loc:"Элиас знает с рождения. Его руна — одна из рун Камня Школ."},
+ {id:"zul",n:"Бросок голоса",w:["Zul","Mey","Gut"],m:["Голос","Обман","Даль"],d:"Голос звучит в другом месте и отвлекает.",g:"Тайна",loc:"Старая крипта под главным рынком, в руках шпионов Ведранов."},
+ {id:"faas",n:"Устрашение",w:["Faas","Ru","Maar"],m:["Страх","Бег","Ужас"],d:"Враги бегут в страхе.",g:"Тайна",loc:"Курган Тирана на болотах у южной границы коронных земель."},
+ {id:"gol",n:"Подчинение воли",w:["Gol","Hah","Dov"],m:["Земля","Разум","Дракон"],d:"Подчиняет людей, на полной силе — драконов.",g:"Тайна",loc:"Тронный склеп под дворцом Астрейнов: первые императоры знали больше, чем пишут летописи."},
+ {id:"kaan",n:"Покой зверей",w:["Kaan","Drem","Ov"],m:["Покой","Мир","Доверие"],d:"Успокаивает зверей.",g:"Тайна",loc:"Священная роща Ауриэля в лесах Сольвейнов. Жрецы не пускают чужих."},
+ {id:"raan",n:"Звериный союз",w:["Raan","Mir","Tah"],m:["Зверь","Союзник","Стая"],d:"Звери сражаются за тебя.",g:"Тайна",loc:"Волчий камень на северных холмах, где стаи собираются в полнолуние."},
+ {id:"hun",n:"Призыв доблести",w:["Hun","Kaal","Zoor"],m:["Герой","Чемпион","Легенда"],d:"Призывает духа героя из мира мёртвых.",g:"Мир",loc:"Зал основателей — курган первых Астрейнов под Академией."},
+ {id:"lok",n:"Ясное небо",w:["Lok","Vah","Koor"],m:["Небо","Весна","Лето"],d:"Разгоняет бурю и туман.",g:"Мир",loc:"Небесный алтарь на высочайшей вершине северного хребта. Путь закрыт вечной бурей."},
+ {id:"od",n:"Зов дракона",w:["Od","Ah","Viing"],m:["Снег","Охотник","Крыло"],d:"Зовёт дракона, которого Элиас победил или с которым договорился.",g:"Мир",loc:"Не на стене: имя даёт сам дракон, побеждённый или признавший Элиаса."},
+ {id:"dur",n:"Зов дракона-нежити",w:["Dur","Neh","Viir"],m:["Проклятие","Никогда","Гниль"],d:"Зовёт гнилого дракона из Межмирья. Сочтут некромантией.",g:"Мир",loc:"Не на стене: имя даёт сам дракон-нежить, побеждённый или признавший Элиаса."}
+];
+const DEF_KNOWN=["fus","wuld","mul","tiid"];
+if(store.get("shouts.v",0)<2){store.set("shouts.known",DEF_KNOWN);store.set("shouts.v",2)}
+let known=new Set(store.get("shouts.known",DEF_KNOWN));
+let shG="known";
+function saveKnown(){store.set("shouts.known",[...known])}
+function shoutLine(x,c){const ws=x.w.slice(0,c).map(w=>w.toUpperCase()).join(" ");return `Крик «${x.n}» (${c} ${c===1?"слово":"слова"}): ${ws}!`}
+function renderShouts(){
+  const box=$("shList");box.innerHTML="";
+  const isK=shG==="known";
+  $("shTabs").querySelector('[data-g=known]').textContent=`Знаю · ${known.size}`;
+  $("shTabs").querySelector('[data-g=unknown]').textContent=`Не знаю · ${SHOUTS.length-known.size}`;
+  const list=SHOUTS.filter(x=>known.has(x.id)===isK);
+  if(!list.length){box.innerHTML=`<p class="empty">${isK?"Пока ни одного Крика":"Все Крики выучены"}</p>`;return}
+  let last="";
+  list.forEach(x=>{
+    if(x.g!==last){last=x.g;const h=document.createElement("p");h.className="label";h.style.margin="12px 0 6px";h.textContent={"Бой":"Боевые","Тайна":"Скрытность и контроль","Мир":"Призыв и мир"}[x.g];box.appendChild(h)}
+    const d=document.createElement("div");d.className="sh";
+    if(isK){
+      d.innerHTML=`<div class="t">${x.n}<button type="button" class="mv" data-forget="${x.id}">забыть</button></div><div class="d">${x.d}<br>${x.m.join(", ")}</div><div class="w">${[1,2,3].map(c=>`<button type="button" data-copy="${shoutLine(x,c)}">${x.w.slice(0,c).join(" ")}<small>${c}</small></button>`).join("")}</div>`;
+    }else{
+      d.innerHTML=`<div class="t">${x.n}<span>${x.w.join(" ")}</span></div><div class="d">${x.d}</div><div class="loc">📍 ${x.loc}</div><button type="button" class="learn" data-learn="${x.id}">Выучил — перенести в «Знаю»</button>`;
+    }
+    box.appendChild(d);
+  });
+}
+$("shList").addEventListener("click",e=>{
+  const l=e.target.closest("[data-learn]"),f=e.target.closest("[data-forget]");
+  if(l){const x=SHOUTS.find(s=>s.id===l.dataset.learn);known.add(x.id);saveKnown();renderShouts();toast("Выучен: "+x.n)}
+  if(f){const x=SHOUTS.find(s=>s.id===f.dataset.forget);known.delete(x.id);saveKnown();renderShouts();toast("Перенесён в «Не знаю»: "+x.n)}
+});
+$("shReset").onclick=()=>{known=new Set(DEF_KNOWN);saveKnown();renderShouts();toast("Крики сброшены к началу")};
+$("shTabs").querySelectorAll("button").forEach(b=>b.onclick=()=>{shG=b.dataset.g;$("shTabs").querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x===b?"true":"false"));renderShouts()});
+renderShouts();
+renderSchools();renderSpells();
+renderKinds();renderDice();renderLines();renderHist();
+</script>
+</body></html>
