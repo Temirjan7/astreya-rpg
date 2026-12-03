@@ -95,11 +95,28 @@ details summary{cursor:pointer;color:var(--muted);font-size:13px;text-align:cent
 .sh .learn:active{background:var(--accent);color:var(--accent-fg)}
 .toast{position:fixed;left:50%;bottom:max(20px,env(safe-area-inset-bottom,0px));transform:translate(-50%,20px);background:var(--fg);color:var(--bg);padding:9px 16px;border-radius:999px;font-size:13px;opacity:0;pointer-events:none;transition:.2s;max-width:calc(100% - 32px);text-align:center;z-index:9}
 .toast.on{opacity:1;transform:translate(-50%,0)}
+.manaPanel{border:1px solid var(--line);border-radius:14px;background:var(--surface);padding:12px;display:grid;gap:8px}
+.manaPanel strong{font-size:24px;font-variant-numeric:tabular-nums}.manaTrack{height:9px;background:var(--line);border-radius:99px;overflow:hidden}.manaTrack i{display:block;height:100%;background:var(--accent)}
+.manaActions{display:flex;flex-wrap:wrap;gap:6px}.manaActions button{flex:1 1 45%;font-size:12px;padding:8px}.manaActions button:disabled,.cast:disabled{opacity:.45;cursor:not-allowed}
+.spellrow{display:flex;align-items:center;gap:8px}.spellrow .cp{flex:1;min-width:0}.spellrow .price{color:var(--accent);font-weight:700;white-space:nowrap}.cast{font:inherit;font-size:12px;border:1px solid var(--accent);border-radius:8px;background:transparent;color:var(--accent);padding:7px;cursor:pointer}.lvl.locked li{opacity:.55}
 </style>
 </head><body>
 
 <main>
   <h1>Кубик Элиаса</h1>
+  <section class="manaPanel" aria-label="Запас маны">
+    <p class="label">Мана Элиаса</p><strong id="manaValue" aria-live="polite"></strong>
+    <div class="manaTrack"><i id="manaBar"></i></div>
+    <p class="note" id="manaStatus"></p>
+    <div class="manaActions">
+      <button class="btn" id="eyeToggle" type="button">Активировать Око</button>
+      <button class="btn" id="manaRecover" type="button">Восстановление магии +500</button>
+      <button class="btn" id="manaUndo" type="button">Отменить расход</button>
+      <button class="btn" id="manaAdjust" type="button">Изменить остаток</button>
+      <button class="btn" id="manaBattle" type="button">Новый бой</button>
+      <button class="btn" id="manaDay" type="button">Новый игровой день</button>
+    </div><p class="empty">Нажми «Каст» для списания и копирования. Нажатие на название только копирует. Око и восстановление после отдыха — по решению игрока и мастера.</p>
+  </section>
 
   <section>
     <p class="label">Что проверяем — можно несколько</p>
@@ -140,7 +157,7 @@ details summary{cursor:pointer;color:var(--muted);font-size:13px;text-align:cent
     <summary>Гримуар Элиаса</summary>
     <div class="seg" id="schools" role="group" aria-label="Школа" style="margin-top:8px"></div>
     <div id="spells" style="margin-top:10px"></div>
-    <p class="empty" style="margin-top:8px">Нажми на заклинание — скопируется. Обычным шрифтом — доступно. «Дорого» — Эксперт, выжимает резерв почти досуха. Бледным — только под Оком.</p>
+    <p class="empty" style="margin-top:8px">Нажми название для копирования, «Каст» — для применения и расхода маны. Мастерские заклинания доступны только под Оком; некромантия остаётся запрещённой.</p>
   </details>
 
   <details id="shouts">
@@ -278,6 +295,57 @@ const GRIM={
     [["Большие и великие камни","сильные чары"]],
     [["Два свойства на вещь",""],["Чёрные камни","души людей"+NECRO]]]}
 };
+const MAX_MANA=1000;
+const MANA_DEFAULT=[20,50,100,750,0];
+const MANA_COST={
+ "Призыв фамильяра":25,"Призванный кинжал":15,"Огненный фамильяр":60,"Связывание душ":40,"Искатель":120,"Пепельное отродье":110,"Призванный лук":80,"Изгнание даэдра":90,"Призыв дреморы":800,"Пепельный страж":700,"Подчинение даэдра":800,
+ "Пламя":20,"Мороз":20,"Искры":20,"Руны огня, холода, молнии":60,"Ледяная буря":120,"Цепная молния":120,"Плащи огня, холода, молнии":110,"Стены огня, холода, молний":800,
+ "Малый оберег":25,"Свет против нежити":20,"Исцеляющие руки":40,"Прочный оберег":60,"Отпугивание слабой нежити":40,"Великий оберег":120,"Гибель вампиров":120,"Солнечная аура":110,"Ядовитая руна":90,"Круг защиты":700,"Изгнание нежити":750,"Отпугивание сильной нежити":700,"Восстановление магии":0,
+ "Чары брони":50,"Поглощение":120,"Средние камни":100
+};
+const manaInitial={value:100,eye:false,usedEye:false,recovered:false,afterEye:false};
+let mana={...manaInitial,...store.get("mana.v1",{})};
+let manaPrevious=store.get("mana.undo.v1",null);
+function spellCost(n,i){return MANA_COST[n]??MANA_DEFAULT[i]}
+function saveMana(){store.set("mana.v1",mana);store.set("mana.undo.v1",manaPrevious)}
+function manaSnapshot(){manaPrevious={...mana}}
+function syncMana(){
+  $("manaValue").textContent=mana.eye?"∞ — Око Магнуса":mana.value+" / "+MAX_MANA;
+  $("manaBar").style.width=(mana.eye?100:mana.value/MAX_MANA*100)+"%";
+  $("manaStatus").textContent=mana.eye?"Мана не расходуется. Око действует в пределах игрового времени.":mana.afterEye?"После Ока: час магия почти не работает.":mana.usedEye?"Око уже использовано сегодня.":"Око доступно сегодня.";
+  $("eyeToggle").textContent=mana.eye?"Закрыть Око":mana.afterEye?"Завершить час слабости":"Активировать Око";
+  $("eyeToggle").disabled=!mana.eye&&!mana.afterEye&&mana.usedEye;
+  $("manaRecover").disabled=mana.eye||mana.afterEye||mana.recovered||mana.value===MAX_MANA;
+  $("manaUndo").disabled=!manaPrevious;
+  saveMana();renderSpells();
+}
+function castSpell(n,i){
+  if(mana.afterEye&&!mana.eye){toast("После Ока магия почти не работает");return}
+  if(i===4&&!mana.eye){toast("Требуется активное Око");return}
+  if(n==="Восстановление магии"){recoverMana();return}
+  const cost=mana.eye?0:spellCost(n,i);
+  if(cost>mana.value){toast("Недостаточно маны");return}
+  if(cost){manaSnapshot();mana.value-=cost}
+  syncMana();
+  copyText("заклинание «"+n+"» ("+school+", "+LEVELS[i]+")\n(мана: "+(mana.eye?"Око активно, расход 0": "−"+cost+", осталось "+mana.value+"/"+MAX_MANA)+")","Применено: "+n+" · "+(mana.eye?"Око":mana.value+" маны"));
+}
+function recoverMana(){
+  if(mana.eye||mana.afterEye||mana.recovered||mana.value===MAX_MANA){toast("Восстановление сейчас недоступно");return}
+  if(!confirm("Применить Восстановление магии? Только один раз за бой."))return;
+  manaSnapshot();const before=mana.value;mana.value=Math.min(MAX_MANA,mana.value+500);mana.recovered=true;syncMana();
+  copyText("заклинание «Восстановление магии» (Восстановление, Эксперт)\n(мана: +"+(mana.value-before)+", осталось "+mana.value+"/"+MAX_MANA+")","Восстановлено: "+(mana.value-before));
+}
+$("manaRecover").onclick=recoverMana;
+$("eyeToggle").onclick=()=>{
+  if(mana.eye){if(!confirm("Закрыть Око? Начнётся час слабости."))return;mana.eye=false;mana.afterEye=true}
+  else if(mana.afterEye){if(!confirm("В игре прошёл час после закрытия Ока?"))return;mana.afterEye=false}
+  else{if(mana.usedEye||!confirm("Активировать Око Магнуса в игре?"))return;mana.eye=true;mana.usedEye=true;copyText("Активировать Око Магнуса")}
+  manaPrevious=null;syncMana();
+};
+$("manaUndo").onclick=()=>{if(!manaPrevious)return;mana={...manaPrevious};manaPrevious=null;syncMana();toast("Последний расход отменён")};
+$("manaAdjust").onclick=()=>{const raw=prompt("Остаток маны по летописи или после отдыха (0–1000)",String(mana.value));if(raw===null||!raw.trim())return;const n=Number(raw);if(!Number.isInteger(n)||n<0||n>MAX_MANA){toast("Введите число от 0 до 1000");return}manaSnapshot();mana.value=n;syncMana()};
+$("manaBattle").onclick=()=>{if(confirm("Действительно начался новый бой?")){mana.recovered=false;manaPrevious=null;syncMana()}};
+$("manaDay").onclick=()=>{if(mana.eye||mana.afterEye){toast("Сначала завершите действие Ока и час слабости");return}if(confirm("Наступил новый игровой день? Око снова будет доступно. Мана не пополняется автоматически.")){mana.usedEye=false;mana.recovered=false;manaPrevious=null;syncMana()}};
 let school="Колдовство";
 function renderSchools(){
   const box=$("schools");box.innerHTML="";
@@ -295,14 +363,15 @@ function renderSpells(){
   if(school==="Родовые"){renderBlood($("spells"));return}
   const g=GRIM[school],box=$("spells");box.innerHTML=g.note?`<p class="note">${g.note}</p>`:"";
   g.lv.forEach((list,i)=>{
-    const sec=document.createElement("div");sec.className="lvl"+(i>g.my?" locked":"");
+    const sec=document.createElement("div");sec.className="lvl"+(i>g.my&&!mana.eye?" locked":"");
     const costly=(i===3&&g.my>=3);
-    const tag=i===g.my?(costly?"твой уровень · дорого: почти весь резерв":"твой уровень"):i>g.my?"только под Оком":"";
-    sec.innerHTML=`<h3>${LEVELS[i]}<small>${tag}</small></h3><ul>${list.map(([n,d])=>{const nec=d.includes("некромантия");const dd=d.replace(NECRO,"").replace("некромантия","").trim();return `<li class="cp" data-copy="заклинание «${n}» (${school}, ${LEVELS[i]})">${n}${dd?` <span>— ${dd}</span>`:""}${nec?'<span class="tag">некромантия</span>':""}</li>`}).join("")}</ul>`;
+    const tag=i===g.my?(costly?"твой уровень · дорого: почти весь резерв":"твой уровень"):i>g.my?(mana.eye?"Око активно":"только под Оком"):"";
+    sec.innerHTML=`<h3>${LEVELS[i]}<small>${tag}</small></h3><ul>${list.map(([n,d])=>{const nec=d.includes("некромантия");const dd=d.replace(NECRO,"").replace("некромантия","").trim();return `<li class="spellrow"><div class="cp" data-copy="заклинание «${n}» (${school}, ${LEVELS[i]})">${n}${dd?` <span>— ${dd}</span>`:""}${nec?'<span class="tag">некромантия</span>':""}<br><span class="price">${n==="Восстановление магии"?"+500 · раз за бой":i===4?"0 · Око":spellCost(n,i)+" маны"+(mana.eye?" (сейчас 0)":"")}</span></div><button class="cast" type="button" data-cast="${n}" data-level="${i}" ${mana.afterEye||(!mana.eye&&(i===4||spellCost(n,i)>mana.value))||(n==="Восстановление магии"&&(mana.recovered||mana.eye||mana.value===MAX_MANA))?"disabled":""}>Каст</button></li>`}).join("")}</ul>`;
     box.appendChild(sec);
   });
 }
 
+$("spells").addEventListener("click",e=>{const b=e.target.closest("[data-cast]");if(b)castSpell(b.dataset.cast,Number(b.dataset.level))});
 function copyText(text,msg){
   const done=()=>toast(msg||"Скопировано: "+text);
   const fallback=()=>{const ta=document.createElement("textarea");ta.value=text;ta.style.position="fixed";ta.style.opacity="0";document.body.appendChild(ta);ta.select();try{document.execCommand("copy");done()}catch(e){toast("Не удалось скопировать")}ta.remove()};
@@ -373,7 +442,7 @@ $("shList").addEventListener("click",e=>{
 $("shReset").onclick=()=>{known=new Set(DEF_KNOWN);saveKnown();renderShouts();toast("Крики сброшены к началу")};
 $("shTabs").querySelectorAll("button").forEach(b=>b.onclick=()=>{shG=b.dataset.g;$("shTabs").querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x===b?"true":"false"));renderShouts()});
 renderShouts();
-renderSchools();renderSpells();
+renderSchools();syncMana();
 renderKinds();renderDice();renderLines();renderHist();
 </script>
 </body></html>
