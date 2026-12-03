@@ -172,12 +172,18 @@ details summary{cursor:pointer;color:var(--muted);font-size:13px;text-align:cent
   </details>
 
   <details id="dragons">
-    <summary>Известные драконы (1)</summary>
+    <summary>Известные драконы (2)</summary>
     <div style="margin-top:10px">
       <strong>Krahvul — Ледяная Тьма</strong>
-      <p>Живой дракон. Друг и добровольный союзник, не подчинён Элиасу. Улетел на север искать сородичей. Обещал откликнуться на призыв имени.</p>
+      <p>Живой дракон. Друг и добровольный союзник, не подчинён Элиасу. Вернулся к Элиасу и помогает искать сородичей. Обещал откликнуться на призыв имени.</p>
       <button class="btn" id="copyKrahvul" type="button">KRAHVUL — копировать имя</button>
       <p class="empty">Имя известно. Форма Крика призыва ещё не освоена.</p>
+    </div>
+    <div style="margin-top:16px">
+      <strong>Vulthuryol — Тёмный Владыка Огня</strong>
+      <p>Живой дракон, освобождён Элиасом в северном святилище. Благодарен, клятв не давал.</p>
+      <button class="btn" id="copyVulthuryol" type="button">VULTHURYOL — копировать имя</button>
+      <p class="empty">Имя известно. Крик призыва не освоен.</p>
     </div>
   </details>
 
@@ -461,5 +467,6 @@ renderShouts();
 renderSchools();syncMana();
 renderKinds();renderDice();renderLines();renderHist();
 document.getElementById("copyKrahvul").onclick=async()=>{try{await navigator.clipboard.writeText("KRAHVUL");toast("Имя скопировано")}catch(e){toast("Имя: KRAHVUL")}};
+document.getElementById("copyVulthuryol").onclick=async()=>{try{await navigator.clipboard.writeText("VULTHURYOL");toast("Имя скопировано")}catch(e){toast("Имя: VULTHURYOL")}};
 </script>
 </body></html>
