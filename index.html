@@ -171,6 +171,16 @@ details summary{cursor:pointer;color:var(--muted);font-size:13px;text-align:cent
     <button class="btn" id="shReset" type="button" style="margin-top:8px;font-size:13px;padding:8px">Сбросить Крики к началу игры</button>
   </details>
 
+  <details id="dragons">
+    <summary>Известные драконы (1)</summary>
+    <div style="margin-top:10px">
+      <strong>Krahvul — Ледяная Тьма</strong>
+      <p>Живой дракон. Друг и добровольный союзник, не подчинён Элиасу. Улетел на север искать сородичей. Обещал откликнуться на призыв имени.</p>
+      <button class="btn" id="copyKrahvul" type="button">KRAHVUL — копировать имя</button>
+      <p class="empty">Имя известно. Форма Крика призыва ещё не освоена.</p>
+    </div>
+  </details>
+
   <details>
     <summary>История бросков</summary>
     <ul class="hist" id="hist" style="margin-top:8px"></ul>
@@ -450,5 +460,6 @@ $("shTabs").querySelectorAll("button").forEach(b=>b.onclick=()=>{shG=b.dataset.g
 renderShouts();
 renderSchools();syncMana();
 renderKinds();renderDice();renderLines();renderHist();
+document.getElementById("copyKrahvul").onclick=async()=>{try{await navigator.clipboard.writeText("KRAHVUL");toast("Имя скопировано")}catch(e){toast("Имя: KRAHVUL")}};
 </script>
 </body></html>
