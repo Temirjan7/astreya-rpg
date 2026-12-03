@@ -416,6 +416,7 @@ let shoutWords=store.get("shouts.words",Object.fromEntries([...known].map(id=>[i
 if(store.get("shouts.v",0)<3){known.add("su");shoutWords.su=1;store.set("shouts.known",[...known]);store.set("shouts.words",shoutWords);store.set("shouts.v",3)}
 if(store.get("shouts.v",0)<4){known.add("fo");shoutWords.fo=1;store.set("shouts.known",[...known]);store.set("shouts.words",shoutWords);store.set("shouts.v",4)}
 if(store.get("shouts.v",0)<5){known.add("fo");shoutWords.fo=Math.max(2,shoutWords.fo||0);store.set("shouts.known",[...known]);store.set("shouts.words",shoutWords);store.set("shouts.v",5)}
+if(store.get("shouts.v",0)<6){known.add("fo");shoutWords.fo=3;store.set("shouts.known",[...known]);store.set("shouts.words",shoutWords);store.set("shouts.v",6)}
 function wordCount(id){return Math.max(1,Math.min(3,shoutWords[id]||1))}
 let shG="known";
 function saveKnown(){store.set("shouts.known",[...known]);store.set("shouts.words",shoutWords)}
