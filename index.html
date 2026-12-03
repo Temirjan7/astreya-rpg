@@ -412,8 +412,11 @@ const SHOUTS=[
 const DEF_KNOWN=["fus","wuld","mul","tiid"];
 if(store.get("shouts.v",0)<2){store.set("shouts.known",DEF_KNOWN);store.set("shouts.v",2)}
 let known=new Set(store.get("shouts.known",DEF_KNOWN));
+let shoutWords=store.get("shouts.words",Object.fromEntries([...known].map(id=>[id,3])));
+if(store.get("shouts.v",0)<3){known.add("su");shoutWords.su=1;store.set("shouts.known",[...known]);store.set("shouts.words",shoutWords);store.set("shouts.v",3)}
+function wordCount(id){return Math.max(1,Math.min(3,shoutWords[id]||1))}
 let shG="known";
-function saveKnown(){store.set("shouts.known",[...known])}
+function saveKnown(){store.set("shouts.known",[...known]);store.set("shouts.words",shoutWords)}
 function shoutLine(x,c){const ws=x.w.slice(0,c).map(w=>w.toUpperCase()).join(" ");return `Крик «${x.n}» (${c} ${c===1?"слово":"слова"}): ${ws}!`}
 function renderShouts(){
   const box=$("shList");box.innerHTML="";
@@ -427,19 +430,19 @@ function renderShouts(){
     if(x.g!==last){last=x.g;const h=document.createElement("p");h.className="label";h.style.margin="12px 0 6px";h.textContent={"Бой":"Боевые","Тайна":"Скрытность и контроль","Мир":"Призыв и мир"}[x.g];box.appendChild(h)}
     const d=document.createElement("div");d.className="sh";
     if(isK){
-      d.innerHTML=`<div class="t">${x.n}<button type="button" class="mv" data-forget="${x.id}">забыть</button></div><div class="d">${x.d}<br>${x.m.join(", ")}</div><div class="w">${[1,2,3].map(c=>`<button type="button" data-copy="${shoutLine(x,c)}">${x.w.slice(0,c).join(" ")}<small>${c}</small></button>`).join("")}</div>`;
+      d.innerHTML=`<div class="t">${x.n} (${wordCount(x.id)}/3)<button type="button" class="mv" data-forget="${x.id}">забыть</button></div><div class="d">${x.d}<br>${x.m.slice(0,wordCount(x.id)).join(", ")}</div><div class="w">${Array.from({length:wordCount(x.id)},(_,i)=>i+1).map(c=>`<button type="button" data-copy="${shoutLine(x,c)}">${x.w.slice(0,c).join(" ")}<small>${c}</small></button>`).join("")}</div>${wordCount(x.id)<3?`<button type="button" class="learn" data-learn="${x.id}">Изучил следующее слово</button>`:""}`;
     }else{
-      d.innerHTML=`<div class="t">${x.n}<span>${x.w.join(" ")}</span></div><div class="d">${x.d}</div><div class="loc">📍 ${x.loc}</div><button type="button" class="learn" data-learn="${x.id}">Выучил — перенести в «Знаю»</button>`;
+      d.innerHTML=`<div class="t">${x.n}<span>${x.w.join(" ")}</span></div><div class="d">${x.d}</div><div class="loc">📍 ${x.loc}</div><button type="button" class="learn" data-learn="${x.id}">Выучил первое слово</button>`;
     }
     box.appendChild(d);
   });
 }
 $("shList").addEventListener("click",e=>{
   const l=e.target.closest("[data-learn]"),f=e.target.closest("[data-forget]");
-  if(l){const x=SHOUTS.find(s=>s.id===l.dataset.learn);known.add(x.id);saveKnown();renderShouts();toast("Выучен: "+x.n)}
-  if(f){const x=SHOUTS.find(s=>s.id===f.dataset.forget);known.delete(x.id);saveKnown();renderShouts();toast("Перенесён в «Не знаю»: "+x.n)}
+  if(l){const x=SHOUTS.find(s=>s.id===l.dataset.learn);shoutWords[x.id]=known.has(x.id)?Math.min(3,wordCount(x.id)+1):1;known.add(x.id);saveKnown();renderShouts();toast("Изучено: "+x.n+" "+wordCount(x.id)+"/3")}
+  if(f){const x=SHOUTS.find(s=>s.id===f.dataset.forget);known.delete(x.id);delete shoutWords[x.id];saveKnown();renderShouts();toast("Перенесён в «Не знаю»: "+x.n)}
 });
-$("shReset").onclick=()=>{known=new Set(DEF_KNOWN);saveKnown();renderShouts();toast("Крики сброшены к началу")};
+$("shReset").onclick=()=>{known=new Set(DEF_KNOWN);shoutWords=Object.fromEntries(DEF_KNOWN.map(id=>[id,3]));saveKnown();renderShouts();toast("Крики сброшены к началу")};
 $("shTabs").querySelectorAll("button").forEach(b=>b.onclick=()=>{shG=b.dataset.g;$("shTabs").querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x===b?"true":"false"));renderShouts()});
 renderShouts();
 renderSchools();syncMana();
