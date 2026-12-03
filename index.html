@@ -434,6 +434,7 @@ if(store.get("shouts.v",0)<4){known.add("fo");shoutWords.fo=1;store.set("shouts.
 if(store.get("shouts.v",0)<5){known.add("fo");shoutWords.fo=Math.max(2,shoutWords.fo||0);store.set("shouts.known",[...known]);store.set("shouts.words",shoutWords);store.set("shouts.v",5)}
 if(store.get("shouts.v",0)<6){known.add("fo");shoutWords.fo=3;store.set("shouts.known",[...known]);store.set("shouts.words",shoutWords);store.set("shouts.v",6)}
 function wordCount(id){return Math.max(1,Math.min(3,shoutWords[id]||1))}
+if(store.get("shouts.v",0)<7){known.add("strun");shoutWords.strun=Math.max(1,shoutWords.strun||0);store.set("shouts.known",[...known]);store.set("shouts.words",shoutWords);store.set("shouts.v",7)}
 let shG="known";
 function saveKnown(){store.set("shouts.known",[...known]);store.set("shouts.words",shoutWords)}
 function shoutLine(x,c){const ws=x.w.slice(0,c).map(w=>w.toUpperCase()).join(" ");return `Крик «${x.n}» (${c} ${c===1?"слово":"слова"}): ${ws}!`}
